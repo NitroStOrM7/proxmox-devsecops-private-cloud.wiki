@@ -23,6 +23,9 @@ The controller automates the full infrastructure lifecycle (provisioning, horizo
                                                                    ├── Network (Linux Bridge & Firewall)
                                                                    └── IAM (API Tokens & Privsep)
 
+
+---
+
 Core Modules
 Module 1: Automated Private Cloud Provisioning (IaC & Lifecycle)
 Demonstrates core NIST cloud computing characteristics programmatically:
