@@ -54,3 +54,13 @@ Cell 2 initializes `ProxmoxAPI` over the SOCKS5 proxy and confirms connectivity 
 Tailscale userspace tunnel is active.
 Connected to Proxmox VE 9.2.10 (Node: proxmox)
 ```
+
+---
+
+## GitHub Actions Ephemeral Runner & Remote State
+
+In addition to interactive management via Google Colab's SOCKS5 proxy, the environment supports headless CI/CD deployments:
+
+* **Ephemeral Tailscale Tunnel:** GitHub Actions joins the Tailnet only for the duration of the `deploy-and-harden` job via `tailscale/github-action@v3` and disconnects automatically on completion.
+* **Neon PostgreSQL Remote State:** OpenTofu uses `backend "pg" {}` connected to Neon Postgres (`TF_STATE_PG_CONN_STR`) to persist state and locking across stateless CI runners.
+* **Auto-Scaling Drift Protection:** `LXC 502` uses `lifecycle { ignore_changes = [cpu, memory] }` so reactive vertical scaling (Track 4) does not conflict with declarative OpenTofu runs.
