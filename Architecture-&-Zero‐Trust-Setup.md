@@ -1,21 +1,56 @@
 # Architecture & Zero-Trust Setup
 
 ## Zero-Trust Connectivity (No Exposed Ports)
-Exposing the Proxmox VE management interface (`:8006`) directly to the public internet introduces unnecessary attack surface. Instead, this project uses **Tailscale in Userspace Networking Mode** inside Google Colab to establish an encrypted WireGuard tunnel to the local Proxmox host.
 
-Because Colab containers do not provide kernel-level `/dev/net/tun` interfaces, `tailscaled` runs in userspace mode and exposes a local SOCKS5 proxy (`localhost:1055`). All `proxmoxer` API calls are routed through that proxy via `HTTPS_PROXY=socks5h://localhost:1055`.
+Proxmox VE management (`:8006`) is never exposed to the public internet. Because Google Colab runs in an ephemeral container without kernel `/dev/net/tun` privileges, **Tailscale** is launched in userspace networking mode with a local SOCKS5 proxy:
+
+```bash
+tailscaled --tun=userspace-networking --socks5-server=localhost:1055
+tailscale up --authkey=<TS_AUTHKEY> --hostname=colab-cloud-controller
+```
+
+Setting `HTTP_PROXY` and `HTTPS_PROXY` to `socks5h://localhost:1055` routes `proxmoxer`, `curl`, and **OpenTofu** securely over the private Tailnet.
+
+```text
+Google Colab Controller (Python + OpenTofu + Ansible)
+        │
+        │  Tailscale Userspace Tunnel (socks5h://localhost:1055)
+        ▼
+Proxmox VE 9.2.10 Node (12 vCPU / 15.55 GB RAM / local-lvm)
+  ├── SDN Simple Zone: tenantz
+  │     ├── vnetA (10.10.1.0/24, isolate-ports=1, SNAT)
+  │     │     ├── LXC 500 (tenant-a-app)   [Pool: tenant-a | Python API]
+  │     │     └── LXC 502 (tenant-iac-01)  [Pool: tenant-a | OpenTofu + Ansible]
+  │     └── vnetB (10.10.2.0/24, isolate-ports=1, SNAT)
+  │           └── LXC 501 (tenant-b-app)   [Pool: tenant-b | Python API]
+  ├── Cross-Tenant Firewall: Bidirectional DROP (10.10.1.0/24 <-> 10.10.2.0/24)
+  └── Scoped RBAC: tenant-a@pve -> /pool/tenant-a | tenant-b@pve -> /pool/tenant-b
+```
+
+---
 
 ## Credential & Secrets Management
-No API keys, passwords, or Tailscale auth keys are hardcoded in the notebook. All sensitive values are stored in **Google Colab Secrets** and injected at runtime via `google.colab.userdata`:
 
-| Colab Secret | Purpose |
+Zero credentials are hardcoded in the notebook or generated `.tf`/`.yml` files. All sensitive values are loaded at runtime via **Google Colab Secrets** (`google.colab.userdata`):
+
+| Secret Name | Purpose |
 | :--- | :--- |
-| `TS_AUTHKEY` | Reusable, **ephemeral** Tailscale Auth Key (auto-removes Colab nodes when the session ends) |
-| `PVE_HOST` | Private Tailscale IP (`100.x.y.z`) of the Proxmox VE host |
-| `PVE_NODE` | Proxmox node name (`proxmox`) |
-| `PVE_TOKEN_NAME` | Proxmox API Token ID |
-| `PVE_TOKEN_SECRET` | Proxmox API Token UUID secret |
+| `TS_AUTHKEY` | Tailscale Auth Key to join the Colab controller to the Tailnet |
+| `PVE_HOST` | Private Tailscale IP of the Proxmox VE node (e.g., `100.x.y.z`) |
+| `PVE_NODE` | Proxmox node hostname (`proxmox`) |
+| `PVE_TOKEN_NAME` | Proxmox API token ID (`colab-controller`) |
+| `PVE_TOKEN_SECRET` | Proxmox API token secret |
+| `WEBHOOK_URL` | *(Optional)* Discord/Slack webhook URL for Track 3 compliance alerts |
+
+For Ansible (Cell 9), the API authorization header is passed via an environment variable (`PVE_AUTH_HEADER`) with `no_log: true` on all tasks so tokens never appear in playbook files or stdout.
+
+---
 
 ## Connection Verification
-1. **Cell 1** installs `proxmoxer`, `requests[socks]`, `tabulate`, and Tailscale, then starts the userspace daemon and joins the Tailnet.
-2. **Cell 2** authenticates to the Proxmox REST API over the SOCKS5 proxy and queries `/version` to confirm connectivity to node `proxmox`.
+
+Cell 2 initializes `ProxmoxAPI` over the SOCKS5 proxy and confirms connectivity before any infrastructure changes run:
+
+```text
+Tailscale userspace tunnel is active.
+Connected to Proxmox VE 9.2.10 (Node: proxmox)
+```
