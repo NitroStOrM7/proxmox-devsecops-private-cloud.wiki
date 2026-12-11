@@ -22,31 +22,3 @@ The controller automates the full infrastructure lifecycle (provisioning, horizo
                                                                    ├── Compute (LXC Containers)
                                                                    ├── Network (Linux Bridge & Firewall)
                                                                    └── IAM (API Tokens & Privsep)
-
-
----
-
-Core Modules
-Module 1: Automated Private Cloud Provisioning (IaC & Lifecycle)
-Demonstrates core NIST cloud computing characteristics programmatically:
-
-Resource Pooling: Queries live hypervisor CPU, memory, and storage pool metrics.
-
-On-Demand Self-Service: Provisions isolated, unprivileged LXC tenant workloads with dedicated storage volumes and firewall-enabled network interfaces.
-
-Rapid Elasticity: Scales workloads horizontally by cloning active tenant instances via API.
-
-Clean Deprovisioning: Stops and purges provisioned resources to prevent infrastructure sprawl.
-
-Module 2: Private Cloud Security & Misconfiguration Scanner
-Audits the live Proxmox VE environment and outputs a Pass/Fail compliance report:
-
-Network Exposure: Detects overly permissive 0.0.0.0/0 inbound firewall rules.
-
-IAM & Access Control: Audits Proxmox API tokens for missing Privilege Separation (privsep).
-
-Workload Isolation: Verifies that tenant containers run in unprivileged mode.
-
-Automated Remediation: Programmatically disables non-compliant firewall rules via the Proxmox API and re-verifies compliance.
-
-
