@@ -71,3 +71,11 @@ During `tofu destroy`, OpenTofu refreshed state and automatically detected the o
 * **`pip` + `socks5h://` Proxy Bug:** Installing Ansible failed under `HTTPS_PROXY=socks5h://localhost:1055` due to a `urllib3` `PoolKey` conflict. Fixed by clearing proxy env vars inline for `pip` only (`HTTP_PROXY= HTTPS_PROXY= pip install -q ansible`).
 * **Proxmox Login Realm:** Tenant logins (`tenant-a`) require switching the Proxmox Web UI **Realm** dropdown from `Linux PAM` to `Proxmox VE authentication server` (`pve`) and setting a password via `proxmox.access.password.put()`.
 * **IaC vs. Auto-Scaling Drift:** In production, add `lifecycle { ignore_changes = [cpu, memory] }` to OpenTofu container resources so reactive auto-scaling does not conflict with declarative CI/CD plans.
+
+---
+
+## CI/CD Policy Gate & OSCAL Compliance Proof
+
+* **Shift-Left PR Blocking:** The open demo Pull Request in this repository modifies `LXC 502` to `unprivileged = false`, triggering `CKV_PROXMOX_1` to fail the `security-gates` job and automatically skip `deploy-and-harden`.
+* **OSCAL Compliance Artifact:** Every completed GitHub Actions run attaches a downloadable `oscal-assessment-results` artifact containing `oscal-assessment-results.json` mapped to NIST SP 800-53 (`AC-6`, `SC-7`).
+* **Troubleshooting Note (Checkov on Ubuntu Runners):** Installing Checkov globally via `pip` on `ubuntu-latest` causes a `pyOpenSSL` / `cryptography` conflict (`AttributeError: module 'lib' has no attribute 'GEN_EMAIL'`). Isolating Checkov in `/tmp/checkov-venv` resolves this cleanly.
