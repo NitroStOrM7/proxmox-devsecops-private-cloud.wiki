@@ -67,3 +67,18 @@ Every Pull Request and push to `main` runs through `.github/workflows/devsecops.
 
 * **Checkov on Ubuntu Runners:** Installing Checkov globally via `pip` on `ubuntu-latest` triggers a `pyOpenSSL` / `cryptography` conflict (`AttributeError: module 'lib' has no attribute 'GEN_EMAIL'`). Isolating Checkov inside `/tmp/checkov-venv` resolves the conflict cleanly.
 * **Persistent `spire-agent` in Minimal Alpine LXC:** Backgrounding `spire-agent` inside `pct exec 502 -- sh -c "... &"` terminates the child process as soon as `pct exec` exits. Running `nohup pct exec 502 -- /opt/spire/bin/spire-agent run -config /opt/spire/conf/agent.conf > /var/log/spire-agent-502.log 2>&1 &` from the Proxmox host keeps the Workload API socket (`/tmp/spire-agent/public/api.sock`) persistently alive.
+
+---
+
+## 6. Explainable ML Intrusion Detection (XAI-IDS) on `vnetA`
+
+A persistent `systemd` sensor (`xai-ids-vneta.service`) monitors the `vnetA` SDN bridge and logs structured JSONL alerts (`/var/log/xai-ids-alerts.jsonl`) with feature-level explanations whenever traffic deviates from its learned baseline.
+
+* **Simulated Attack:** 60-port TCP scan against `LXC 502` on `vnetA`.
+* **Verified Result:** Detected with **`anomaly_score: 293.76`** (124 unique destination ports, 136 packets, 8,704 bytes), attributing the alert to:
+  * **`byte_vol`:** `50.9%` contribution
+  * **`unique_dst_ports`:** `25.2%` contribution
+  * **`pkt_count`:** `24.0%` contribution
+
+<img width="1037" height="909" alt="Screenshot 2026-12-11 155810" src="https://github.com/user-attachments/assets/b9a78ee8-2148-4a1c-8d3b-91a750771828" />
+
