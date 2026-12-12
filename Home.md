@@ -1,21 +1,23 @@
-# Proxmox VE Zero-Trust DevSecOps Private Cloud — Architecture Wiki
+# Proxmox VE Zero-Trust DevSecOps Private Cloud
 
-This Wiki documents the design decisions, threat models, and live verification proof for the **Proxmox VE Zero-Trust DevSecOps Private Cloud**. For step-by-step installation and replication commands, see the repository [`README.md`](https://github.com/NitroStOrM7/proxmox-devsecops-private-cloud/blob/main/README.md).
+A multi-tenant, self-defending private cloud built on **Proxmox VE** that demonstrates a complete, verifiable cloud security lifecycle: **Provision → Attest → Detect → Contain → Self-Heal**.
 
-## 8-Layer Defense-in-Depth Stack
+Rather than relying on manual firewall rules or risky LLM-generated security policies, this platform pairs Infrastructure as Code (**OpenTofu + Neon PostgreSQL**) and cryptographic workload identity (**SPIFFE/SPIRE + OpenBao**) with a **Zero-Hallucination XAI-to-eBPF Containment Engine (v3)** that compiles live neural network anomaly explanations directly into kernel-level **Cilium Tetragon** `TracingPolicies` with automatic TTL rollback.
 
-| Layer | Component | Implementation | NIST 800-53 |
-| :--- | :--- | :--- | :--- |
-| **1. IaC & Remote State** | OpenTofu + Neon PostgreSQL | Declarative LXC `502` provisioning with remote state locking | `CM-2`, `CM-3` |
-| **2. Supply Chain & CI/CD** | GitHub Actions, Checkov, SLSA L3, Tailscale OAuth | Fail-closed IaC gating, signed build provenance, non-expiring OAuth tunnel | `SA-11`, `SR-3` |
-| **3. Network & Isolation** | Proxmox SDN (`vnetA`) + Unprivileged LXC `502` | Multi-tenant subnet (`10.10.1.0/24`) with default-deny firewalling | `AC-6`, `SC-7` |
-| **4. Workload Identity** | SPIFFE / SPIRE `v1.11.2` | Cryptographic mTLS SVIDs (`spiffe://proxmox.lab/tenant-a/app`); rejects unauthenticated clients (`SSL alert 116`) | `IA-3`, `SC-8` |
-| **5. Secrets & Internal PKI** | OpenBao `v2.7.3` (Raft + GitHub OIDC) | Zero static CI/CD secrets; internal `proxmox.lab` Root CA issuing 1h–24h certs | `IA-5`, `SC-12` |
-| **6. Kernel Enforcement** | Cilium Tetragon `v1.8.0` (eBPF) | Real-time `fd_install` kprobe with kernel-level `SIGKILL` | `AC-3`, `SI-7` |
-| **7. Explainable ML-IDS** | `OnlineAutoencoder-6-3-6` (`dl_xai_ids.py`) | Live `vnetA` anomaly detection, benign concept-drift adaptation, and MSE XAI attribution | `SI-4` |
-| **8. Automated SOAR & Compliance** | `soar_responder.py` + `generate_live_oscal_ssp.py` | Forensic LXC snapshotting with 3-layer circuit breaker + live OSCAL 1.1.2 SSP | `IR-4`, `CA-7` |
+---
 
-## Wiki Navigation
-* **[Runtime Defense & SOAR](Runtime-Defense-and-SOAR)** — Deep-Learning Autoencoder XAI-IDS and anti-weaponization circuit breaker proof.
-* **[Kernel Enforcement & Zero-Trust PKI](Kernel-Enforcement-and-Zero-Trust-PKI)** — Cilium Tetragon eBPF `SIGKILL` and OpenBao OIDC/PKI proof.
-* **[Continuous Compliance (OSCAL)](Continuous-Compliance-OSCAL)** — Live NIST 800-53 Rev. 5 OSCAL 1.1.2 SSP evidence.
+## Core Lifecycle
+
+1. **Provision (IaC & SDN):** GitHub Actions runs Checkov (fail-closed) and OpenTofu over a non-expiring Tailscale OAuth tunnel to deploy unprivileged `LXC 502` onto isolated SDN subnet `vnetA` (`10.10.1.0/24`), storing remote state in Neon PostgreSQL.
+2. **Attest (Zero-Trust Identity):** Ansible hardens the container and takes an immutable baseline snapshot. **SPIFFE/SPIRE** issues rotating mTLS SVIDs (`spiffe://proxmox.lab/tenant-a/app`), while **OpenBao** provides GitHub OIDC auth and an internal Root CA.
+3. **Detect (Anti-Poisoning XAI-IDS):** `OnlineAutoencoder-6-3-6` monitors live `vnetA` traffic in 5-second windows, producing per-feature MSE reconstruction explanations while resisting low-and-slow poisoning via a safe-margin training gate and golden-baseline weight clamping.
+4. **Contain (Workload-Aware eBPF v3):** `xai_ebpf_synthesizer.py` deterministically compiles high-confidence recon alerts into a `tcp_connect` `SIGKILL` policy scoped to `LXC 502`'s live NetNS inode and CIDR—killing unauthorized processes (`137`) while exempting `/opt/spire/bin/spire-agent` (`0`) and leaving the host untouched (`0`).
+5. **Self-Heal & Comply:** Policies automatically unload after 45 seconds (`tetra_hotunload`), a weaponization-proof SOAR daemon captures forensic snapshots, and `generate_live_oscal_ssp.py` emits continuous **NIST 800-53 Rev. 5 OSCAL 1.1.2** compliance evidence.
+
+---
+
+## Quick Navigation
+* **[Architecture & Stack](Architecture-and-Stack)** — Full component breakdown and NIST 800-53 control mapping.
+* **[XAI-to-eBPF Containment (v3)](XAI-to-eBPF-v3)** — Deep dive into the deterministic policy compiler and anti-poisoning defenses.
+* **[Deployment Guide](Deployment-Guide)** — Step-by-step replication instructions for Phases 1–9.
+* **[Results & Verification](Results-and-Verification)** — Live 5-stage containment proof, audit logs, and known limitations.
